@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlassUI cards playground</title>
+<meta name="claude:search" content="Interactive playground for GlassUI Home Assistant cards. Pick any card type or layout, edit its options with a form or YAML, change simulated entity states, test viewport widths, and copy the config for a dashboard.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+<style>
+  body {
+    margin: 0; min-height: 100vh; color: #f8fafc; font-family: Inter, system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.28), transparent 42%),
+      radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.16), transparent 40%),
+      radial-gradient(circle at 50% 92%, rgba(236, 72, 153, 0.14), transparent 45%),
+      linear-gradient(145deg, #0f0c29 0%, #1b1742 48%, #24243e 100%);
+    background-attachment: fixed;
+  }
+  header { padding: 18px 20px 0; }
+  h1 { font-size: 1.15rem; margin: 0 0 2px; }
+  header p { margin: 0; color: rgba(226,232,240,.7); font-size: .82rem; }
+  .app { display: grid; grid-template-columns: 290px minmax(0, 1fr) 340px; gap: 14px; padding: 14px 20px 40px; align-items: start; }
+  @media (max-width: 1180px) { .app { grid-template-columns: 270px minmax(0, 1fr); } .side { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 16px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08); padding: 14px; min-width: 0;
+  }
+  .panel + .panel { margin-top: 14px; }
+  h3 { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(203,213,225,.6); margin: 0 0 8px; font-weight: 600; }
+  .block + .block { margin-top: 16px; }
+  .muted { color: rgba(203,213,225,.6); font-size: .78rem; }
+  .hint { color: rgba(226,232,240,.7); font-size: .78rem; margin: 6px 0 0; }
+
+  input, select, textarea {
+    box-sizing: border-box; width: 100%; background: rgba(15,12,41,.55); border: 1px solid rgba(255,255,255,.14);
+    color: #f8fafc; border-radius: 10px; padding: 7px 9px; font: inherit; font-size: .82rem;
+  }
+  select option, select optgroup { background: #1b1742; color: #f8fafc; }
+  .field { margin-bottom: 10px; }
+  .field > label { display: block; font-size: .74rem; color: rgba(203,213,225,.7); margin-bottom: 4px; }
+  .listrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; padding: 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); }
+  .listrow select { grid-column: 1 / 3; }
+  .listrow .btn { justify-self: end; }
+  .sub { border-left: 2px solid rgba(255,255,255,.1); padding-left: 8px; margin-bottom: 8px; }
+  .listcard { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 8px; margin-bottom: 8px; }
+  .listcard .field { margin-bottom: 6px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checks label { font-size: .78rem; display: inline-flex; gap: 5px; align-items: center; color: #f8fafc; }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    appearance: none; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .78rem; color: #f8fafc; cursor: pointer;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); transition: background .15s, border-color .15s;
+  }
+  .pill.on { background: rgba(124,58,237,.45); border-color: rgba(196,181,253,.5); }
+  .btn { appearance: none; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .78rem; color: #f8fafc; cursor: pointer; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+  @media (hover: hover) and (pointer: fine) {
+    .pill:hover, .btn:hover { background: rgba(255,255,255,.14); }
+  }
+
+  .stage-wrap { min-width: 0; overflow-x: auto; }
+  .vp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .vp-bar .spacer { flex: 1; }
+  .frame {
+    box-sizing: border-box; padding: 16px; border: 1px dashed rgba(255,255,255,.2); border-radius: 28px;
+    background: rgba(15,12,41,.25); margin: 0 auto;
+  }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); align-items: start; }
+  .caption { margin: 12px 0 0; color: rgba(226,232,240,.7); font-size: .8rem; min-height: 1.2em; }
+
+  textarea#yaml {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; min-height: 320px; resize: vertical; white-space: pre; line-height: 1.45;
+  }
+  .err { color: #fda4af; font-size: .78rem; min-height: 1.1em; margin: 6px 0 0; }
+  .ok { color: #86efac; font-size: .78rem; margin-left: 6px; }
+  .row { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; }
+  .row h3 { margin: 0; }
+
+  #log { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; font-size: .74rem; }
+  #log li { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  #log .k { display: inline-block; min-width: 56px; font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; color: #c4b5fd; }
+  #log .k-popup { color: #7dd3fc; } #log .k-hash { color: #fcd34d; } #log .k-event { color: #86efac; } #log .k-state { color: #f9a8d4; }
+  #log .t { color: rgba(203,213,225,.5); margin-right: 4px; }
+  #log code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; color: #e2e8f0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GlassUI Cards · playground</h1>
+  <p>Simulated Home Assistant. Nothing real is controlled. Edit a card on the left or in the YAML box, and the card updates live.</p>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="panel block">
+      <h3>Card</h3>
+      <div class="field">
+        <label for="type">Card type</label>
+        <select id="type"></select>
+        <label for="preset" style="margin-top:8px">Example (saved config)</label>
+        <select id="preset"></select>
+        <p class="hint" id="presetHint"></p>
+      </div>
+      <div class="field" id="entityWrap">
+        <label for="entity">Entity</label>
+        <select id="entity"></select>
+      </div>
+    </div>
+
+    <div class="panel block" id="stateBox">
+      <h3>Simulated state</h3>
+      <div class="pills" id="quick"></div>
+    </div>
+
+    <div class="panel block">
+      <h3>Options</h3>
+      <div id="fields"></div>
+    </div>
+
+    <div class="panel block">
+      <h3>Environment</h3>
+      <div class="field">
+        <label>Language</label>
+        <div class="pills">
+          <button class="pill" data-lang="es" type="button">Español</button>
+          <button class="pill" data-lang="en" type="button">English</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Viewport</label>
+        <div class="pills">
+          <button class="pill" data-vp="390" type="button">Mobile 390</button>
+          <button class="pill" data-vp="768" type="button">Tablet 768</button>
+          <button class="pill" data-vp="1100" type="button">Desktop 1100</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage-wrap">
+    <div class="vp-bar">
+      <span class="muted" id="vpInfo"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="reset" type="button">Reset states</button>
+    </div>
+    <div class="frame" id="frame">
+      <div class="grid" id="grid"></div>
+    </div>
+    <p class="caption" id="caption"></p>
+  </main>
+
+  <aside class="side">
+    <div class="panel">
+      <div class="row">
+        <h3>Config (YAML)</h3>
+        <span>
+          <button class="btn" id="apply" type="button">Apply</button>
+          <button class="btn" id="copy" type="button">Copy</button>
+          <span class="ok" id="yamlStatus"></span>
+        </span>
+      </div>
+      <textarea id="yaml" spellcheck="false"></textarea>
+      <p class="err" id="yamlErr"></p>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <h3>Telemetry</h3>
+        <button class="btn" id="clearLog" type="button">Clear</button>
+      </div>
+      <ol id="log"></ol>
+    </div>
+  </aside>
+</div>
+
+<datalist id="colors">
+  <option value="amber"></option><option value="orange"></option><option value="red"></option><option value="rose"></option>
+  <option value="violet"></option><option value="sky"></option><option value="emerald"></option><option value="indigo"></option>
+</datalist>
+
+<script type="module">
+  import './glassui-cards.js';
+  import { createMockHass } from './mock-hass.js';
+  import { toYaml, fromYaml } from './yaml.js';
+  import { SCHEMAS, ACTION_FIELDS, toPreview } from './schema.js';
+
+  // ---------- ha-icon stand-in (Home Assistant provides the real one) ----------
+  const MDI_CSS = 'https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css';
+  customElements.define('ha-icon', class extends HTMLElement {
+    static get observedAttributes() { return ['icon']; }
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = `<link rel="stylesheet" href="${MDI_CSS}"><style>:host{display:inline-flex;align-items:center;justify-content:center;line-height:1}i{font-size:var(--mdc-icon-size,24px);line-height:1;display:block}</style><i></i>`; }
+    attributeChangedCallback() { this.shadowRoot.querySelector('i').className = 'mdi mdi-' + (this.getAttribute('icon') || '').replace('mdi:', ''); }
+  });
+
+  // ---------- presets ----------
+  const svc = (perform_action, entity_id, data) => ({ action: 'perform-action', perform_action, ...(data ? { data } : {}), target: { entity_id } });
+  const AC = 'climate.aire_del_salon_local';
+  const VAC = 'vacuum.d10_plus';
+  const MP = 'media_player.salon';
+  const AC_STATES = [
+    { when: 'off', buttons: [{ icon: 'mdi:power', name: 'Encender', tap_action: svc('climate.turn_on', AC) }] },
+    { when: '*', buttons: [
+      { icon: 'mdi:snowflake', name: 'Frío', tap_action: svc('climate.set_hvac_mode', AC, { hvac_mode: 'cool' }) },
+      { icon: 'mdi:fire', name: 'Calor', tap_action: svc('climate.set_hvac_mode', AC, { hvac_mode: 'heat' }) },
+      { icon: 'mdi:power', name: 'Apagar', tap_action: svc('climate.turn_off', AC) },
+    ] },
+  ];
+
+  // Three card types. Every example is a plain config of one of them, so what you see is what you paste in HA.
+  const PRESETS = [
+    { id: 'tile-switch', group: 'Tile', label: 'Switch with power readout', schema: 'tile', domain: 'switch',
+      cfg: { entity: 'switch.cargador_ugreen', name: 'Cargador', icon: 'mdi:battery-charging', color: 'emerald',
+        readout: { entity: 'sensor.cargador_power' },
+        buttons: [{ icon: 'mdi:power', name: 'Encender / apagar', entity: 'switch.cargador_ugreen' }] },
+      note: 'Main zone opens details, the readout shows the power sensor, the button toggles.' },
+    { id: 'tile-ac', group: 'Tile', label: 'Air conditioner · buttons by status', schema: 'tile', domain: 'climate',
+      cfg: { entity: AC, name: 'Aire del salón', icon: 'mdi:air-conditioner', color: 'orange',
+        readout: { entity: 'sensor.salon_temperatura' }, states: AC_STATES },
+      note: 'Off shows only Encender. Any other status (*) shows Frío, Calor and Apagar. Try the simulated states.' },
+    { id: 'tile-ac-footer', group: 'Tile', label: 'Air conditioner · bottom strip', schema: 'tile', domain: 'climate',
+      cfg: { entity: AC, name: 'Aire del salón', icon: 'mdi:air-conditioner', color: 'orange', layout: 'footer',
+        readout: { attribute: 'temperature', unit: '°C' }, states: AC_STATES },
+      note: 'Same buttons in a bottom strip. The readout is the target temperature attribute.' },
+    { id: 'tile-vacuum', group: 'Tile', label: 'Robot vacuum · by status', schema: 'tile', domain: 'vacuum',
+      cfg: { entity: VAC, name: 'D10 Plus', icon: 'mdi:robot-vacuum', color: 'teal', layout: 'footer',
+        readout: { attribute: 'battery', unit: '%' },
+        states: [
+          { when: 'docked, idle', buttons: [{ icon: 'mdi:play', name: 'Limpiar', tap_action: svc('vacuum.start', VAC) }] },
+          { when: 'cleaning', buttons: [{ icon: 'mdi:pause', name: 'Pausa', tap_action: svc('vacuum.pause', VAC) }, { icon: 'mdi:home-import-outline', name: 'Base', tap_action: svc('vacuum.return_to_base', VAC) }] },
+          { when: 'paused', buttons: [{ icon: 'mdi:play', name: 'Seguir', tap_action: svc('vacuum.start', VAC) }, { icon: 'mdi:home-import-outline', name: 'Base', tap_action: svc('vacuum.return_to_base', VAC) }] },
+        ] },
+      note: 'Docked shows Limpiar; cleaning shows Pausa and Base; paused shows Seguir and Base.' },
+    { id: 'tile-media', group: 'Tile', label: 'Media player', schema: 'tile', domain: 'media_player',
+      cfg: { entity: MP, icon: 'mdi:speaker', color: 'rose',
+        states: [
+          { when: 'playing', buttons: [{ icon: 'mdi:skip-previous', name: 'Anterior', tap_action: svc('media_player.media_previous_track', MP) }, { icon: 'mdi:pause', name: 'Pausa', tap_action: svc('media_player.media_play_pause', MP) }, { icon: 'mdi:skip-next', name: 'Siguiente', tap_action: svc('media_player.media_next_track', MP) }] },
+          { when: '*', buttons: [{ icon: 'mdi:play', name: 'Reproducir', tap_action: svc('media_player.media_play_pause', MP) }] },
+        ] },
+      note: 'Playing shows previous, pause and next. Anything else shows play.' },
+    { id: 'tile-nav', group: 'Tile', label: 'Navigation (opens a popup)', schema: 'tile',
+      cfg: { name: 'Luces', icon: 'mdi:lightbulb-group', color: 'amber', secondary: '3 luces', tap_action: { action: 'navigate', navigation_path: '#luces' } },
+      note: 'A tile with no entity that opens the #luces popup. The chevron shows automatically for navigate.' },
+
+    { id: 'pill-light', group: 'Pill', label: 'Light slider', schema: 'pill', domain: 'light',
+      cfg: { entity: 'light.luz_salon', name: 'Luz salón' },
+      note: 'Tap toggles. Press, hold and drag for brightness. The thermometer and palette switch to temperature and color.' },
+    { id: 'pill-light-ct', group: 'Pill', label: 'Light slider · no color button', schema: 'pill', domain: 'light',
+      cfg: { entity: 'light.lampara_mesa', show_color: false },
+      note: 'Buttons only show for what the light supports, and you can hide them.' },
+    { id: 'pill-scene', group: 'Pill', label: 'Scene', schema: 'pill', domain: ['scene', 'script', 'button'],
+      cfg: { entity: 'scene.cena', name: 'Cena', color: 'orange' },
+      note: 'Tap runs the scene. Scripts and buttons work the same.' },
+    { id: 'pill-switch', group: 'Pill', label: 'Switch / light as a plain button', schema: 'pill', domain: ['switch', 'light', 'input_boolean'],
+      cfg: { entity: 'light.foco_pasillo', slider: false, color: 'amber' },
+      note: 'slider: false turns a light into a one-tap toggle pill.' },
+
+    { id: 'ent-climate', group: 'Clima', label: 'Only the entity', schema: 'climate', domain: 'climate',
+      cfg: { entity: AC },
+      note: '− and + change the target temperature (one call after quick taps), the strip sets the mode. Colour follows the mode.' },
+    { id: 'ent-climate-mix', group: 'Clima', label: 'Round on top, square below', schema: 'climate', domain: 'climate',
+      cfg: { entity: AC, shape: 'round', button_size: 'l', footer_shape: 'square', modes: ['off', 'cool', 'heat'], show_mode_names: true },
+      note: 'Each zone has its own shape: shape for the top buttons, footer_shape for the strip.' },
+    { id: 'ent-vacuum', group: 'Aspiradora', label: 'Only the entity', schema: 'vacuum', domain: 'vacuum',
+      cfg: { entity: VAC },
+      note: 'Start (pause while cleaning), back to the dock and locate. Buttons hide when the robot does not support them.' },
+    { id: 'ent-vacuum-fan', group: 'Aspiradora', label: 'With suction power strip', schema: 'vacuum', domain: 'vacuum',
+      cfg: { entity: VAC, show_fan_speeds: true },
+      note: 'The bottom strip lists the fan speeds of the robot.' },
+    { id: 'ent-media', group: 'Multimedia', label: 'Only the entity', schema: 'media', domain: 'media_player',
+      cfg: { entity: MP, outputs: ['media_player.cocina', 'media_player.dormitorio'] },
+      note: 'The big player: source / speaker menu, art, volume, controls and the progress bar at the bottom.' },
+
+    { id: 'popup-lights', group: 'Popup', label: 'Lights popup', schema: 'popup',
+      cfg: { hash: '#luces', name: 'Luces', icon: 'mdi:lightbulb-group', color: 'amber', position: 'center',
+        cards: [
+          { type: 'custom:glassui-pill-card', entity: 'light.luz_salon' },
+          { type: 'custom:glassui-pill-card', entity: 'light.lampara_mesa' },
+          { type: 'custom:glassui-pill-card', entity: 'light.foco_pasillo' },
+        ] },
+      note: 'Tap the tile above to open the popup. In HA the popup card sits anywhere on the view; any tile with navigate #luces opens it.' },
+    { id: 'popup-ac', group: 'Popup', label: 'Air conditioner popup (bottom sheet)', schema: 'popup',
+      cfg: { hash: '#aire', name: 'Aire del salón', icon: 'mdi:air-conditioner', color: 'orange', position: 'bottom',
+        cards: [
+          { type: 'custom:glassui-tile-card', entity: AC, readout: { entity: 'sensor.salon_temperatura' }, states: AC_STATES },
+          { type: 'custom:glassui-pill-card', entity: 'input_boolean.aire_salon_palas_abajo', icon: 'mdi:arrow-down-bold', color: 'sky' },
+          { type: 'custom:glassui-pill-card', entity: 'input_boolean.aire_salon_quiet', icon: 'mdi:volume-off', color: 'violet' },
+        ] },
+      note: 'Tiles and pills mixed inside one popup, opening as a bottom sheet.' },
+  ];
+
+  // ---------- form fields ----------
+  const FIELDS = {
+    name: { label: 'Name', kind: 'text' },
+    icon: { label: 'Icon', kind: 'text', ph: 'mdi:lightbulb' },
+    color: { label: 'Color', kind: 'text', list: true, ph: 'amber, #f43f5e, or r,g,b' },
+    secondary_entity: { label: 'Secondary entity', kind: 'entity', domain: 'sensor' },
+    temperature_entity: { label: 'Room temperature sensor', kind: 'entity', domain: 'sensor' },
+    layout: { label: 'Layout', kind: 'select', options: ['pill', 'split', 'footer'] },
+    popup_position: { label: 'Popup position', kind: 'select', options: ['center', 'bottom'] },
+    footer: { label: 'Footer segments', kind: 'multi' },
+    buttons: { label: 'Action zones', kind: 'list' },
+    show_chevron: { label: 'Show chevron', kind: 'bool' },
+    show_main_button: { label: 'Show main action', kind: 'bool' },
+    show_volume: { label: 'Show volume', kind: 'bool' },
+    show_progress: { label: 'Show progress strip', kind: 'bool' },
+    show_temp: { label: 'Temperature button', kind: 'bool' },
+    show_color: { label: 'Color button', kind: 'bool' },
+  };
+
+  const QUICK = {
+    light: ['on', 'off'], switch: ['on', 'off'],
+    climate: ['off', 'heat', 'cool', 'dry'],
+    media_player: ['playing', 'paused', 'idle'],
+    vacuum: ['docked', 'cleaning', 'paused', 'returning'],
+  };
+  const QUICK_LABEL = { es: { on: 'Encendido', off: 'Apagado', heat: 'Calor', cool: 'Frío', dry: 'Deshumidificar', playing: 'Reproduciendo', paused: 'En pausa', idle: 'Inactivo', docked: 'En base', cleaning: 'Limpiando' },
+    en: { on: 'On', off: 'Off', heat: 'Heat', cool: 'Cool', dry: 'Dry', playing: 'Playing', paused: 'Paused', idle: 'Idle', docked: 'Docked', cleaning: 'Cleaning' } };
+
+  // ---------- state ----------
+  const $ = (id) => document.getElementById(id);
+  const mock = createMockHass({ lang: 'es' });
+  const state = { preset: 'tile-switch', cfg: {}, vp: 390, els: [], logs: [] };
+  let presetDef = PRESETS[0];
+
+  const domainOf = (id) => (id ? String(id).split('.')[0] : '');
+  const entitiesFor = (domains) => Object.keys(mock.states).filter((id) => !domains || [].concat(domains).includes(domainOf(id)));
+  const friendly = (id) => (mock.states[id] && mock.states[id].attributes.friendly_name) || id;
+
+  // ---------- log ----------
+  function log(kind, text) {
+    state.logs.unshift({ kind, text, t: new Date().toLocaleTimeString('es-ES') });
+    state.logs.length = Math.min(state.logs.length, 80);
+    drawLog();
+  }
+  function drawLog() {
+    const ol = $('log');
+    ol.innerHTML = '';
+    state.logs.forEach((e) => {
+      const li = document.createElement('li');
+      const k = document.createElement('b');
+      k.className = `k k-${e.kind}`;
+      k.textContent = e.kind;
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = e.t;
+      const c = document.createElement('code');
+      c.textContent = e.text;
+      li.append(k, t, c);
+      ol.appendChild(li);
+    });
+  }
+
+  // ---------- presets and form ----------
+  // Two pickers: the card type first, then a saved example of that type.
+  function renderPresets() {
+    const types = document.getElementById('type');
+    const sel = $('preset');
+    const groups = [...new Set(PRESETS.map((p) => p.group))].sort((a, b) => (b.startsWith('Base') ? 1 : 0) - (a.startsWith('Base') ? 1 : 0));
+    groups.forEach((g) => types.appendChild(new Option(g, g)));
+    types.addEventListener('change', () => fillExamples(types.value, true));
+    sel.addEventListener('change', () => selectPreset(sel.value));
+  }
+
+  function fillExamples(group, pick) {
+    const sel = $('preset');
+    sel.innerHTML = '';
+    PRESETS.filter((p) => p.group === group).forEach((p) => sel.appendChild(new Option(p.label, p.id)));
+    $('type').value = group;
+    if (pick) selectPreset(sel.options[0].value);
+  }
+
+  function selectPreset(id) {
+    // Start each preset clean: close popups and drop any #hash they were opened with.
+    document.querySelectorAll('glassui-popup').forEach((p) => { if (p.close) p.close(); });
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    state.preset = id;
+    presetDef = PRESETS.find((p) => p.id === id);
+    state.cfg = structuredClone(presetDef.cfg);
+    $('type').value = presetDef.group;
+    fillExamples(presetDef.group, false);
+    $('preset').value = id;
+    $('presetHint').textContent = '';
+    renderAll();
+  }
+
+  function renderAll() {
+    renderEntity();
+    renderQuick();
+    renderFields();
+    writeYaml();
+    render();
+  }
+
+  function renderEntity() {
+    const wrap = $('entityWrap');
+    if (!presetDef.domain) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    const sel = $('entity');
+    sel.innerHTML = '';
+    entitiesFor(presetDef.domain).forEach((id) => sel.appendChild(new Option(`${friendly(id)} · ${id}`, id)));
+    sel.value = state.cfg.entity || '';
+    sel.onchange = () => setKey('entity', sel.value, true);
+  }
+
+  function renderQuick() {
+    const box = $('stateBox');
+    const q = $('quick');
+    const cur = state.cfg.entity;
+    const values = cur ? QUICK[domainOf(cur)] : null;
+    box.hidden = !values;
+    q.innerHTML = '';
+    if (!values) return;
+    const es = mock.language === 'es' ? 'es' : 'en';
+    values.forEach((v) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill';
+      b.dataset.v = v;
+      b.textContent = QUICK_LABEL[es][v] || v;
+      b.onclick = () => mock.setState(state.cfg.entity, v);
+      q.appendChild(b);
+    });
+    updateQuick();
+  }
+
+  function updateQuick() {
+    const cur = state.cfg.entity;
+    if (!cur || !mock.states[cur]) return;
+    document.querySelectorAll('#quick .pill').forEach((b) => b.classList.toggle('on', mock.states[cur].state === b.dataset.v));
+  }
+
+  function renderFields() {
+    if (presetDef.schema) { renderSchemaForm(); return; }
+    const box = $('fields');
+    box.innerHTML = '';
+    if (!presetDef.fields.length) {
+      box.innerHTML = '<p class="muted">Nothing to tune here. Edit the YAML for the full config.</p>';
+      return;
+    }
+    presetDef.fields.forEach((key) => {
+      const def = FIELDS[key];
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const lab = document.createElement('label');
+      lab.textContent = def.label;
+      wrap.appendChild(lab);
+      wrap.appendChild(control(key, def));
+      box.appendChild(wrap);
+    });
+  }
+
+  function control(key, def) {
+    const v = state.cfg[key];
+    if (def.kind === 'text') {
+      const el = document.createElement('input');
+      el.type = 'text';
+      el.value = v ?? '';
+      if (def.ph) el.placeholder = def.ph;
+      if (def.list) el.setAttribute('list', 'colors');
+      el.addEventListener('input', () => setKey(key, el.value.trim()));
+      return el;
+    }
+    if (def.kind === 'bool') {
+      const el = document.createElement('select');
+      el.innerHTML = '<option value="">Default</option><option value="on">On</option><option value="off">Off</option>';
+      el.value = v === undefined ? '' : v ? 'on' : 'off';
+      el.onchange = () => setKey(key, el.value === '' ? undefined : el.value === 'on');
+      return el;
+    }
+    if (def.kind === 'select') {
+      const el = document.createElement('select');
+      el.appendChild(new Option('Default', ''));
+      def.options.forEach((o) => el.appendChild(new Option(o, o)));
+      el.value = v ?? '';
+      el.onchange = () => setKey(key, el.value || undefined);
+      return el;
+    }
+    if (def.kind === 'entity') {
+      const el = document.createElement('select');
+      el.appendChild(new Option('None', ''));
+      entitiesFor(def.domain).forEach((id) => el.appendChild(new Option(`${friendly(id)} · ${id}`, id)));
+      el.value = v ?? '';
+      el.onchange = () => setKey(key, el.value || undefined);
+      return el;
+    }
+    if (def.kind === 'multi') {
+      const wrap = document.createElement('div');
+      wrap.className = 'checks';
+      const current = new Set(v || []);
+      (presetDef.footerChoices || []).forEach((choice) => {
+        const l = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.style.width = 'auto';
+        cb.checked = current.has(choice);
+        cb.onchange = () => {
+          const picked = presetDef.footerChoices.filter((c) => (c === choice ? cb.checked : current.has(c)));
+          current.clear();
+          picked.forEach((c) => current.add(c));
+          setKey('footer', picked);
+        };
+        l.append(cb, ` ${choice}`);
+        wrap.appendChild(l);
+      });
+      return wrap;
+    }
+    if (def.kind === 'list') {
+      const wrap = document.createElement('div');
+      const items = Array.isArray(v) ? v : [];
+      const save = (next) => setKey(key, next.length ? next : undefined);
+      items.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'listrow';
+        const icon = document.createElement('input');
+        icon.type = 'text'; icon.placeholder = 'mdi:icon'; icon.value = it.icon || '';
+        icon.addEventListener('input', () => { const n = structuredClone(items); n[idx].icon = icon.value.trim() || undefined; save(n); });
+        const name = document.createElement('input');
+        name.type = 'text'; name.placeholder = 'Name'; name.value = it.name || '';
+        name.addEventListener('input', () => { const n = structuredClone(items); n[idx].name = name.value; save(n); });
+        const ent = document.createElement('select');
+        ent.appendChild(new Option('No entity', ''));
+        entitiesFor(null).forEach((id) => ent.appendChild(new Option(`${friendly(id)} · ${id}`, id)));
+        ent.value = it.entity || '';
+        ent.onchange = () => { const n = structuredClone(items); n[idx].entity = ent.value || undefined; save(n); renderFields(); };
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'btn'; rm.textContent = '×'; rm.title = 'Remove zone';
+        rm.onclick = () => { const n = structuredClone(items); n.splice(idx, 1); save(n); renderFields(); };
+        row.append(icon, name, ent, rm);
+        wrap.appendChild(row);
+      });
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn'; add.textContent = '+ Add zone';
+      add.onclick = () => { save([...items, { icon: 'mdi:gesture-tap', name: 'Acción', entity: state.cfg.entity }]); renderFields(); };
+      wrap.appendChild(add);
+      return wrap;
+    }
+    return document.createTextNode('');
+  }
+
+  // Write one field back to the config, then sync YAML and the preview.
+  function setKey(key, val, refreshSide = false) {
+    if (val === undefined || val === '' || (Array.isArray(val) && !val.length)) delete state.cfg[key];
+    else state.cfg[key] = val;
+    if (refreshSide) renderQuick();
+    writeYaml();
+    render();
+  }
+
+  // ---------- schema-driven form (nested objects, lists, actions) ----------
+  // Every control reads and writes by path into state.cfg, so nothing goes stale when a list changes.
+  const getAt = (o, p) => p.reduce((a, k) => (a == null ? undefined : a[k]), o);
+  function setAt(o, p, v) {
+    const root = structuredClone(o);
+    let t = root;
+    for (let i = 0; i < p.length - 1; i++) {
+      if (t[p[i]] == null) t[p[i]] = typeof p[i + 1] === 'number' ? [] : {};
+      t = t[p[i]];
+    }
+    const k = p[p.length - 1];
+    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete t[k];
+    else t[k] = v;
+    return root;
+  }
+  function commit(path, v, rebuild = false) {
+    state.cfg = setAt(state.cfg, path, v);
+    writeYaml();
+    render();
+    if (rebuild) renderSchemaForm();
+  }
+
+  function renderSchemaForm() {
+    const box = $('fields');
+    box.innerHTML = '';
+    renderForm(box, SCHEMAS[presetDef.schema], [], true);
+  }
+
+  function renderForm(box, fields, base, top) {
+    fields.forEach((f) => {
+      const path = [...base, f.key];
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      if (f.type !== 'list' && f.type !== 'object' && f.type !== 'action') {
+        const lab = document.createElement('label');
+        lab.textContent = f.label;
+        wrap.appendChild(lab);
+      }
+      const val = getAt(state.cfg, path);
+      const simple = (el) => { wrap.appendChild(el); box.appendChild(wrap); };
+      if (f.type === 'text' || f.type === 'icon' || f.type === 'color') {
+        const el = document.createElement('input');
+        el.type = 'text';
+        el.value = val ?? '';
+        if (f.ph) el.placeholder = f.ph;
+        if (f.list) el.setAttribute('list', 'colors');
+        el.addEventListener('input', () => { commit(path, el.value.trim()); if (f.key === 'entity') renderQuick(); });
+        return simple(el);
+      }
+      if (f.type === 'number') {
+        const el = document.createElement('input');
+        el.type = 'number';
+        el.value = val ?? '';
+        el.addEventListener('input', () => commit(path, el.value === '' ? undefined : Number(el.value)));
+        return simple(el);
+      }
+      if (f.type === 'bool') {
+        const el = document.createElement('select');
+        el.innerHTML = '<option value="">Default</option><option value="on">On</option><option value="off">Off</option>';
+        el.value = val === undefined ? '' : val ? 'on' : 'off';
+        el.onchange = () => commit(path, el.value === '' ? undefined : el.value === 'on');
+        return simple(el);
+      }
+      if (f.type === 'select') {
+        const el = document.createElement('select');
+        f.options.forEach((o) => el.appendChild(new Option(o || 'Default', o)));
+        el.value = val ?? '';
+        el.onchange = () => commit(path, el.value || undefined, true);
+        return simple(el);
+      }
+      if (f.type === 'entity') {
+        const el = document.createElement('select');
+        el.appendChild(new Option('None', ''));
+        entitiesFor(f.domain || null).forEach((id) => el.appendChild(new Option(`${friendly(id)} · ${id}`, id)));
+        el.value = val ?? '';
+        el.onchange = () => { commit(path, el.value || undefined); if (f.key === 'entity') renderQuick(); };
+        return simple(el);
+      }
+      if (f.type === 'object') {
+        const sub = document.createElement('div');
+        sub.className = 'sub';
+        const lab = document.createElement('label');
+        lab.textContent = f.label;
+        sub.appendChild(lab);
+        renderForm(sub, f.fields, path, false);
+        wrap.appendChild(sub);
+        return box.appendChild(wrap);
+      }
+      if (f.type === 'action') {
+        const sub = document.createElement('div');
+        sub.className = 'sub';
+        const lab = document.createElement('label');
+        lab.textContent = f.label;
+        sub.appendChild(lab);
+        renderForm(sub, ACTION_FIELDS, path, false);
+        wrap.appendChild(sub);
+        return box.appendChild(wrap);
+      }
+      if (f.type === 'list') {
+        const items = Array.isArray(val) ? val : [];
+        const lab = document.createElement('label');
+        lab.textContent = `${f.label} (${items.length})`;
+        wrap.appendChild(lab);
+        items.forEach((_, idx) => {
+          const card = document.createElement('div');
+          card.className = 'listcard';
+          renderForm(card, f.item, [...path, idx], false);
+          const rm = document.createElement('button');
+          rm.type = 'button'; rm.className = 'btn'; rm.textContent = 'Remove';
+          rm.onclick = () => { const next = items.filter((__, i) => i !== idx); commit(path, next, true); };
+          card.appendChild(rm);
+          wrap.appendChild(card);
+        });
+        const add = document.createElement('button');
+        add.type = 'button'; add.className = 'btn'; add.textContent = `+ Add ${f.label.toLowerCase().split(' (')[0]}`;
+        add.onclick = () => commit(path, [...items, {}], true);
+        wrap.appendChild(add);
+        return box.appendChild(wrap);
+      }
+      box.appendChild(wrap);
+    });
+  }
+
+  // ---------- YAML ----------
+  function writeYaml() {
+    const ta = $('yaml');
+    if (document.activeElement === ta) return;
+    ta.value = toYaml(state.cfg);
+    $('yamlErr').textContent = '';
+  }
+
+  let yamlTimer;
+  $('yaml').addEventListener('input', () => {
+    clearTimeout(yamlTimer);
+    yamlTimer = setTimeout(applyYaml, 350);
+  });
+  $('apply').onclick = () => applyYaml(true);
+  function applyYaml(manual = false) {
+    try {
+      const obj = fromYaml($('yaml').value);
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('The top level must be key: value pairs.');
+      state.cfg = obj;
+      $('yamlErr').textContent = '';
+      flash(manual ? 'Applied' : 'Live');
+      renderQuick();
+      renderEntity();
+      renderFields();
+      render();
+    } catch (e) {
+      $('yamlErr').textContent = e.message;
+    }
+  }
+  function flash(msg) {
+    const s = $('yamlStatus');
+    s.textContent = msg;
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => { s.textContent = ''; }, 1400);
+  }
+  $('copy').onclick = async () => {
+    const ta = $('yaml');
+    try { await navigator.clipboard.writeText(ta.value); }
+    catch { ta.select(); document.execCommand('copy'); }
+    flash('Copied');
+  };
+
+  // ---------- preview ----------
+  function render() {
+    const grid = $('grid');
+    grid.innerHTML = '';
+    state.els = [];
+    try {
+      const parts = presetDef.schema ? toPreview(presetDef.schema, state.cfg) : presetDef.build ? presetDef.build(state.cfg) : [[presetDef.tag, state.cfg]];
+      parts.forEach(([tag, cfg]) => {
+        const el = document.createElement(tag);
+        el.setConfig(cfg);
+        el.hass = mock.hass();
+        grid.appendChild(el);
+        state.els.push(el);
+      });
+      $('yamlErr').textContent = '';
+    } catch (e) {
+      $('yamlErr').textContent = `Card error: ${e.message}`;
+    }
+    $('caption').textContent = presetDef.note || '';
+  }
+
+  function setVp(w) {
+    state.vp = w;
+    $('frame').style.width = `${w}px`;
+    document.querySelectorAll('[data-vp]').forEach((b) => b.classList.toggle('on', Number(b.dataset.vp) === w));
+    const cols = w <= 500 ? 1 : w <= 900 ? 2 : 3;
+    $('grid').style.setProperty('--cols', cols);
+    $('vpInfo').textContent = `${w}px · ${cols} column${cols > 1 ? 's' : ''}`;
+  }
+
+  function setLang(l) {
+    mock.setLanguage(l);
+    document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === l));
+    renderQuick();
+  }
+
+  // ---------- wiring ----------
+  document.querySelectorAll('[data-vp]').forEach((b) => b.addEventListener('click', () => setVp(Number(b.dataset.vp))));
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  $('reset').onclick = () => { mock.reset(); log('state', 'states reset'); };
+  $('clearLog').onclick = () => { state.logs = []; drawLog(); };
+
+  mock.subscribe((h) => {
+    state.els.forEach((el) => { el.hass = h; });
+    updateQuick();
+  });
+  mock.onService(({ domain, service, data }) => log('event', `${domain}.${service} ${JSON.stringify(data)}`));
+  window.addEventListener('hass-more-info', (e) => log('event', `more-info → ${e.detail.entityId}`));
+  window.addEventListener('hass-action', (e) => log('event', `hass-action ${JSON.stringify(e.detail.action || '')}`));
+  window.addEventListener('hashchange', () => log('hash', location.hash || '(none)'));
+
+  // Popups are appended to document.body in this page (no home-assistant element).
+  new MutationObserver((muts) => muts.forEach((m) => {
+    m.addedNodes.forEach((n) => { if (n.nodeName === 'GLASSUI-POPUP') log('popup', 'open'); });
+    m.removedNodes.forEach((n) => { if (n.nodeName === 'GLASSUI-POPUP') log('popup', 'close'); });
+  })).observe(document.body, { childList: true });
+
+  renderPresets();
+  setLang('es');
+  setVp(390);
+  selectPreset('tile-switch'); // open on the config-first Tile so the schema form is what you see first
+  log('state', 'playground ready');
+
+  // Exposed for tests and for poking from the console.
+  window.playground = { mock, state, selectPreset, setVp, setLang, get els() { return state.els; } };
+</script>
+</body>
+</html>

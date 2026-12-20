@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlassUI cards demo</title>
+<meta name="claude:search" content="Interactive demo of GlassUI glassmorphism cards for a Home Assistant dashboard. Tap, hold and drag light sliders, run scene pills, control air conditioners, a robot vacuum and a media player in popups against a simulated smart home. Looks like a dark purple glass smart-home dashboard, similar to Bubble Card.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+<style>
+  body {
+    margin: 0; min-height: 100vh; color: #f8fafc; font-family: Inter, system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.28), transparent 42%),
+      radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.16), transparent 40%),
+      radial-gradient(circle at 50% 92%, rgba(236, 72, 153, 0.14), transparent 45%),
+      linear-gradient(145deg, #0f0c29 0%, #1b1742 48%, #24243e 100%);
+    background-attachment: fixed;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  p.note { margin: 0 0 20px; color: rgba(226,232,240,.7); font-size: .85rem; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .col h2 { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(203,213,225,.6); margin: 0 0 2px; }
+  .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 320px) { .scenes { grid-template-columns: 1fr; } }
+  #log { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;
+    background: rgba(15,12,41,.92); border: 1px solid rgba(255,255,255,.18); font-size: .78rem; opacity: 0; transition: opacity .2s; z-index: 50; }
+  #log.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>GlassUI Cards · demo</h1>
+  <p class="note">Simulated home: taps and drags change fake devices, nothing real is controlled. Tap a light to toggle it, press and hold then slide to dim. Tap “Luces”, an air conditioner or the album art for popups.</p>
+  <div id="chips" style="margin-bottom:16px"></div>
+  <div class="cols">
+    <div class="col" id="casa"><h2>Casa</h2></div>
+    <div class="col" id="ambientes"><h2>Ambientes</h2><div class="scenes" id="scenes"></div><h2 style="margin-top:12px">Luces</h2></div>
+    <div class="col" id="ahora"><h2>Ahora mismo</h2></div>
+  </div>
+</main>
+<div id="log"></div>
+
+<script>
+  // ---- minimal ha-icon stand-in (HA provides the real one) ----
+  const MDI_CSS = 'https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css';
+  customElements.define('ha-icon', class extends HTMLElement {
+    static get observedAttributes() { return ['icon']; }
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = `<link rel="stylesheet" href="${MDI_CSS}"><style>:host{display:inline-flex;align-items:center;justify-content:center;line-height:1}i{font-size:var(--mdc-icon-size,24px);line-height:1;display:block}</style><i></i>`; }
+    attributeChangedCallback() { this.shadowRoot.querySelector('i').className = 'mdi mdi-' + (this.getAttribute('icon') || '').replace('mdi:', ''); }
+  });
+
+  const art = (a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="32" cy="32" r="12" fill="rgba(255,255,255,.25)"/></svg>`);
+  const TRACKS = [
+    { media_title: 'Lighter', media_artist: 'Kyle Alessandro', media_album_name: 'Lighter · Single (2025)', media_duration: 194, entity_picture: art('#f43f5e', '#fb7185') },
+    { media_title: 'Rolling in the Deep', media_artist: 'Adele', media_album_name: '21 (2011)', media_duration: 228, entity_picture: art('#6366f1', '#38bdf8') },
+    { media_title: 'I Follow Rivers', media_artist: 'Lykke Li', media_album_name: 'Wounded Rhymes (2011)', media_duration: 280, entity_picture: art('#10b981', '#06b6d4') },
+  ];
+  const now = () => new Date().toISOString();
+  const S = (entity_id, state, attributes = {}) => ({ entity_id, state, attributes, last_changed: now(), last_updated: now() });
+  const MPF = 1 | 2 | 4 | 8 | 16 | 32 | 2048 | 16384 | 32768 | 262144;
+
+  let states = {
+    'light.luz_salon': S('light.luz_salon', 'on', { friendly_name: 'Luz Salón', brightness: 191, color_mode: 'color_temp', color_temp_kelvin: 3200, hs_color: [42, 80], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500, supported_color_modes: ['color_temp', 'hs'] }),
+    'light.lampara_mesa': S('light.lampara_mesa', 'on', { friendly_name: 'Lámpara Mesa', brightness: 128, color_mode: 'color_temp', color_temp_kelvin: 4000, min_color_temp_kelvin: 2700, max_color_temp_kelvin: 6500, supported_color_modes: ['color_temp'] }),
+    'light.foco_pasillo': S('light.foco_pasillo', 'off', { friendly_name: 'Foco Pasillo', supported_color_modes: ['brightness'] }),
+    'switch.cargador_ugreen': S('switch.cargador_ugreen', 'on', { friendly_name: 'Cargador Ugreen', icon: 'mdi:battery-charging' }),
+    'sensor.cargador_power': S('sensor.cargador_power', '45', { friendly_name: 'Potencia', unit_of_measurement: 'W' }),
+    'climate.aire_del_salon_local': S('climate.aire_del_salon_local', 'heat', { friendly_name: 'Aire del salón', icon: 'mdi:air-conditioner', hvac_modes: ['off', 'cool', 'heat', 'heat_cool', 'dry', 'fan_only'], temperature_unit: '°C', min_temp: 16, max_temp: 30, target_temp_step: 1, fan_modes: ['auto', 'low', 'medium', 'high'], swing_modes: ['on', 'off'], current_temperature: 14.5, temperature: 24, fan_mode: 'high', swing_mode: 'off', supported_features: 425 }),
+    'climate.aire_del_dormitorio': S('climate.aire_del_dormitorio', 'off', { friendly_name: 'Aire del dormitorio', icon: 'mdi:air-conditioner', hvac_modes: ['off', 'cool', 'heat', 'fan_only', 'dry'], temperature_unit: '°C', min_temp: 16, max_temp: 30, current_temperature: null, temperature: 26, supported_features: 387 }),
+    'input_boolean.aire_salon_palas_abajo': S('input_boolean.aire_salon_palas_abajo', 'off', { friendly_name: 'Palas abajo' }),
+    'input_boolean.aire_salon_quiet': S('input_boolean.aire_salon_quiet', 'off', { friendly_name: 'Modo quiet' }),
+    'vacuum.d10_plus': S('vacuum.d10_plus', 'docked', { friendly_name: 'D10 Plus', battery: 100, charging: false, supported_features: 31676, fan_speed_list: ['silent', 'standard', 'strong', 'turbo'], fan_speed: 'turbo', main_brush_left: 39, side_brush_left: 9, filter_left: 81, cleaned_area: 0, cleaning_time: 0 }),
+    'select.d10_plus_sensibilidad_alfombra': S('select.d10_plus_sensibilidad_alfombra', 'Medium', { friendly_name: 'D10 Plus Sensibilidad de alfombra', options: ['Low', 'Medium', 'High'] }),
+    'switch.d10_plus_fregado_denso': S('switch.d10_plus_fregado_denso', 'off', { friendly_name: 'D10 Plus Fregado denso' }),
+    'switch.d10_plus_impulso_alfombra': S('switch.d10_plus_impulso_alfombra', 'on', { friendly_name: 'D10 Plus Impulso en alfombra' }),
+    'button.d10_plus_vaciado': S('button.d10_plus_vaciado', 'unknown', { friendly_name: 'D10 Plus Iniciar vaciado automático' }),
+    ...Object.fromEntries([['salon', 'Salón'], ['cocina', 'Cocina'], ['dormitorio', 'Dormitorio'], ['oficina', 'Oficina'], ['pasillo', 'Pasillo'], ['entrada', 'Entrada'], ['bano', 'Baño'], ['terraza', 'Terraza']]
+      .map(([k, n]) => [`input_boolean.robot_${k}`, S(`input_boolean.robot_${k}`, k === 'salon' ? 'on' : 'off', { friendly_name: `Robot ${n}` })])),
+    'script.robot_limpiar_seleccion': S('script.robot_limpiar_seleccion', 'off', { friendly_name: 'Robot: limpiar habitaciones elegidas' }),
+    'weather.forecast_casa': S('weather.forecast_casa', 'rainy', { friendly_name: 'Casa', temperature: 13.4, temperature_unit: '°C' }),
+    'person.alex': S('person.alex', 'not_home', { friendly_name: 'Alex' }),
+    'person.vilmos': S('person.vilmos', 'home', { friendly_name: 'Vilmos' }),
+    'todo.lista_de_la_compra': S('todo.lista_de_la_compra', '3', { friendly_name: 'Compra' }),
+    'scene.a_tope': S('scene.a_tope', '2026-01-01', { friendly_name: 'A tope', icon: 'mdi:weather-sunny' }),
+    'scene.cena': S('scene.cena', '2026-01-01', { friendly_name: 'Cena', icon: 'mdi:silverware-fork-knife' }),
+    'script.apagar_todo': S('script.apagar_todo', 'off', { friendly_name: 'Apagar', icon: 'mdi:power' }),
+    'scene.cine': S('scene.cine', '2026-01-01', { friendly_name: 'Cine', icon: 'mdi:movie-open' }),
+    'media_player.salon': S('media_player.salon', 'playing', { friendly_name: 'Google Home Salón', volume_level: 0.65, is_volume_muted: false, ...TRACKS[0], media_position: 66, media_position_updated_at: now(), supported_features: MPF, source: 'Spotify', source_list: ['Spotify', 'AirPlay', 'TV HDMI', 'Bluetooth', 'Chromecast', 'Radio', 'YouTube Music', 'Apple Music', 'Línea (AUX)', 'Óptico', 'USB'], shuffle: false, repeat: 'off', _t: 0 }),
+    'media_player.cocina': S('media_player.cocina', 'paused', { friendly_name: 'Altavoz Cocina', volume_level: 0.4, ...TRACKS[1], media_position: 40, media_position_updated_at: now(), supported_features: MPF, _t: 1 }),
+    'media_player.dormitorio': S('media_player.dormitorio', 'idle', { friendly_name: 'Dormitorio', volume_level: 0.3, supported_features: MPF }),
+  };
+
+  const log = (msg) => { const l = document.getElementById('log'); l.textContent = msg; l.classList.add('show'); clearTimeout(log.t); log.t = setTimeout(() => l.classList.remove('show'), 1800); console.log('[service]', msg); };
+  const cards = [];
+  window.serviceCalls = [];
+
+  function set(id, state, attrs) {
+    const old = states[id];
+    states = { ...states, [id]: { ...old, state: state ?? old.state, attributes: { ...old.attributes, ...attrs }, last_updated: now() } };
+  }
+
+  function callService(domain, service, data = {}, target) {
+    const ids = [].concat(data.entity_id || (target && target.entity_id) || []);
+    window.serviceCalls.push({ domain, service, data });
+    log(`${domain}.${service} ${JSON.stringify(data)}`);
+    ids.forEach((id) => {
+      const st = states[id]; if (!st) return;
+      const d = id.split('.')[0];
+      if (service === 'toggle') set(id, st.state === 'on' ? 'off' : 'on', d === 'light' && st.state !== 'on' && !st.attributes.brightness ? { brightness: 255 } : {});
+      if (d === 'light' && service === 'turn_on') {
+        const a = {};
+        if (data.brightness_pct) a.brightness = Math.round(data.brightness_pct * 2.55);
+        if (data.color_temp_kelvin) { a.color_temp_kelvin = data.color_temp_kelvin; a.color_mode = 'color_temp'; }
+        if (data.hs_color) { a.hs_color = data.hs_color; a.color_mode = 'hs'; }
+        if (!st.attributes.brightness && !a.brightness) a.brightness = 255;
+        set(id, 'on', a);
+      }
+      if (d === 'climate') {
+        if (service === 'set_temperature') set(id, null, { temperature: data.temperature });
+        if (service === 'set_hvac_mode') set(id, data.hvac_mode);
+        if (service === 'turn_off') set(id, 'off');
+        if (service === 'turn_on') set(id, (st.attributes.hvac_modes || []).find((m) => m !== 'off') || 'heat');
+        if (service === 'set_fan_mode') set(id, null, { fan_mode: data.fan_mode });
+        if (service === 'set_swing_mode') set(id, null, { swing_mode: data.swing_mode });
+      }
+      if (d === 'vacuum') {
+        if (service === 'start') set(id, 'cleaning', { battery: 96, charging: false, cleaned_area: 12, cleaning_time: 9 });
+        if (service === 'stop') set(id, 'idle');
+        if (service === 'set_fan_speed') set(id, null, { fan_speed: data.fan_speed });
+        if (service === 'pause') set(id, 'paused');
+        if (service === 'return_to_base') { set(id, 'returning'); setTimeout(() => { set(id, 'docked', { charging: true }); push(); }, 2500); }
+      }
+      if (service === 'select_option') set(id, data.option);
+      if (id === 'script.robot_limpiar_seleccion') set('vacuum.d10_plus', 'cleaning', { charging: false });
+      if (d === 'media_player') {
+        const a = st.attributes;
+        if (service === 'media_play_pause') set(id, st.state === 'playing' ? 'paused' : 'playing', { media_position: (a.media_position || 0), media_position_updated_at: now() });
+        if (service === 'volume_set') set(id, null, { volume_level: data.volume_level, is_volume_muted: false });
+        if (service === 'volume_mute') set(id, null, { is_volume_muted: data.is_volume_muted });
+        if (service === 'media_seek') set(id, null, { media_position: data.seek_position, media_position_updated_at: now() });
+        if (service === 'select_source') set(id, null, { source: data.source });
+        if (service === 'shuffle_set') set(id, null, { shuffle: data.shuffle });
+        if (service === 'repeat_set') set(id, null, { repeat: data.repeat });
+        if (service === 'media_next_track' || service === 'media_previous_track') {
+          const t = ((a._t || 0) + (service === 'media_next_track' ? 1 : TRACKS.length - 1)) % TRACKS.length;
+          set(id, 'playing', { ...TRACKS[t], _t: t, media_position: 0, media_position_updated_at: now() });
+        }
+      }
+    });
+    setTimeout(push, 120); // simulate round-trip latency
+    return Promise.resolve();
+  }
+
+  function makeHass() {
+    return {
+      states, language: 'es', locale: { language: 'es' },
+      callService,
+      formatEntityState: (s) => {
+        const map = { on: 'Encendido', off: 'Apagado', heat: 'Calor', playing: 'Reproduciendo', paused: 'En pausa', idle: 'Inactivo' };
+        if (s.attributes.unit_of_measurement) return `${s.state} ${s.attributes.unit_of_measurement}`;
+        return map[s.state] || s.state;
+      },
+      hassUrl: (p) => p,
+    };
+  }
+  function push() { const h = makeHass(); cards.forEach((c) => { c.hass = h; }); }
+
+  window.addEventListener('hass-more-info', (e) => log(`more-info → ${e.detail.entityId}`));
+  document.addEventListener('hass-more-info', (e) => log(`more-info → ${e.detail.entityId}`));
+
+  function label(parent, text) {
+    const h = document.createElement('h2');
+    h.textContent = text;
+    h.style.marginTop = '10px';
+    document.getElementById(parent).appendChild(h);
+  }
+
+  function add(parent, type, config) {
+    const el = document.createElement(type);
+    el.setConfig(config);
+    el.hass = makeHass();
+    cards.push(el);
+    document.getElementById(parent).appendChild(el);
+    return el;
+  }
+
+  function boot() {
+    add('chips', 'glassui-chips-card', { chips: ['weather.forecast_casa', 'person.alex', 'person.vilmos', { entity: 'todo.lista_de_la_compra', icon: 'mdi:cart-outline' }] });
+    add('casa', 'glassui-nav-card', { name: 'Luces', icon: 'mdi:lightbulb-group', color: 'amber', entities: ['light.luz_salon', 'light.lampara_mesa', 'light.foco_pasillo'], tap_action: { action: 'navigate', navigation_path: '#luces' } });
+    add('casa', 'glassui-climate-card', { entity: 'climate.aire_del_salon_local', options: [
+      { name: 'Palas abajo', icon: 'mdi:arrow-down-bold-box-outline', color: 'sky', tap_action: { action: 'perform-action', perform_action: 'remote.send_command', target: { entity_id: 'remote.broadlink' }, data: { device: 'aire_salon', command: 'palas_abajo' } } },
+      { name: 'Palas arriba', icon: 'mdi:arrow-up-bold-box-outline', color: 'sky', tap_action: { action: 'perform-action', perform_action: 'remote.send_command', target: { entity_id: 'remote.broadlink' }, data: { device: 'aire_salon', command: 'palas_arriba' } } },
+      { name: 'Modo quiet', icon: 'mdi:volume-off', entity: 'input_boolean.aire_salon_quiet', color: 'violet' },
+    ] });
+    add('casa', 'glassui-climate-card', { entity: 'climate.aire_del_dormitorio' });
+    // Same air conditioners as split cards (Type B style), to compare
+    label('casa', 'Aires · agrupados (split)');
+    // Grouped: the two split ACs stick together
+    add('casa', 'glassui-group-card', { cards: [
+      { type: 'custom:glassui-climate-card', entity: 'climate.aire_del_salon_local', layout: 'split' },
+      { type: 'custom:glassui-climate-card', entity: 'climate.aire_del_dormitorio', layout: 'split' },
+    ] });
+    label('casa', 'Aires · barra inferior');
+    add('casa', 'glassui-climate-card', { entity: 'climate.aire_del_salon_local', layout: 'footer', footer: ['minus', 'power', 'plus'] });
+    add('casa', 'glassui-climate-card', { entity: 'climate.aire_del_dormitorio', layout: 'footer', footer: ['modes'], footer_modes: ['heat', 'cool', 'dry'] });
+    label('casa', 'Dispositivos');
+    add('casa', 'glassui-split-card', { entity: 'switch.cargador_ugreen', secondary_entity: 'sensor.cargador_power', color: 'emerald', layout: 'footer', footer: ['toggle', 'more-info'] });
+    add('casa', 'glassui-group-card', { cards: [
+      { type: 'custom:glassui-split-card', entity: 'switch.cargador_ugreen', secondary_entity: 'sensor.cargador_power', color: 'emerald' },
+      { type: 'custom:glassui-split-card', entity: 'media_player.salon', icon: 'mdi:music', color: 'rose' },
+    ] });
+    add('scenes', 'glassui-action-card', { entity: 'scene.a_tope', color: 'amber' });
+    add('scenes', 'glassui-action-card', { entity: 'scene.cena', color: 'orange' });
+    add('scenes', 'glassui-action-card', { entity: 'script.apagar_todo', color: 'red' });
+    add('scenes', 'glassui-action-card', { entity: 'scene.cine', color: 'violet' });
+    add('ambientes', 'glassui-light-card', { entity: 'light.luz_salon' });
+    add('ambientes', 'glassui-light-card', { entity: 'light.lampara_mesa' });
+    add('ambientes', 'glassui-light-card', { entity: 'light.foco_pasillo' });
+    add('ahora', 'glassui-media-card', { entity: 'media_player.salon', outputs: ['media_player.salon', 'media_player.dormitorio', 'media_player.cocina'] });
+    add('ahora', 'glassui-media-card', { entity: 'media_player.cocina' });
+    add('ahora', 'glassui-vacuum-card', { entity: 'vacuum.d10_plus', name: 'D10 Plus',
+      selects: [{ entity: 'select.d10_plus_sensibilidad_alfombra', name: 'Sensibilidad de alfombra' }],
+      options: [
+        { name: 'Impulso en alfombra', icon: 'mdi:rug', entity: 'switch.d10_plus_impulso_alfombra' },
+        { name: 'Fregado denso', icon: 'mdi:water', entity: 'switch.d10_plus_fregado_denso', color: 'sky' },
+        { name: 'Vaciar depósito', icon: 'mdi:delete-empty-outline', entity: 'button.d10_plus_vaciado' },
+      ],
+      rooms: ['salon', 'cocina', 'dormitorio', 'oficina', 'pasillo', 'entrada', 'bano', 'terraza'].map((k) => `input_boolean.robot_${k}`), clean_rooms_action: { action: 'perform-action', perform_action: 'script.turn_on', target: { entity_id: 'script.robot_limpiar_seleccion' } } });
+    // Hash popup: opens when the URL ends with #luces
+    add('ahora', 'glassui-popup-card', { hash: '#luces', name: 'Luces', icon: 'mdi:lightbulb-group', color: 'amber', cards: [
+      { type: 'custom:glassui-light-card', entity: 'light.luz_salon' },
+      { type: 'custom:glassui-light-card', entity: 'light.lampara_mesa' },
+      { type: 'custom:glassui-light-card', entity: 'light.foco_pasillo' },
+    ] });
+  }
+</script>
+<script type="module">
+  import '../dist/glassui-cards.js';
+  boot();
+</script>
+</body>
+</html>

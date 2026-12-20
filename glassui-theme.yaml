@@ -1,0 +1,24 @@
+# Optional: the GlassUI background from the spec.
+# Add to configuration.yaml ->  frontend: themes: !include_dir_merge_named themes
+# then save this file as /config/themes/glassui.yaml and pick "GlassUI" in your profile.
+GlassUI:
+  modes:
+    dark:
+      primary-background-color: "#0f0c29"
+      lovelace-background: >-
+        radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.28), transparent 42%),
+        radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(236, 72, 153, 0.14), transparent 45%),
+        linear-gradient(145deg, #0f0c29 0%, #1b1742 48%, #24243e 100%) fixed
+      primary-text-color: "#f8fafc"
+      secondary-text-color: "rgba(226, 232, 240, 0.72)"
+      primary-color: "#8b5cf6"
+      accent-color: "#8b5cf6"
+      app-header-background-color: "rgba(15, 12, 41, 0.6)"
+      card-background-color: "rgba(255, 255, 255, 0.06)"
+      ha-card-border-color: "rgba(255, 255, 255, 0.12)"
+      ha-card-border-radius: "16px"
+      # GlassUI card tokens (all optional)
+      glassui-glass-bg: "rgba(255, 255, 255, 0.06)"
+      glassui-glass-border: "rgba(255, 255, 255, 0.12)"
+      glassui-glass-blur: "12px"

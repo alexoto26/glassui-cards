@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.4';
+  const VERSION = '0.9.5';
 
   /* ======================================================================
    * Helpers
@@ -907,7 +907,7 @@
           box-shadow: var(--glass-inner-top), inset 0 1px 0 rgba(var(--tint-rgb), 0.55); }
         .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         @media (hover: hover) and (pointer: fine) {
-          .card-c:hover { transform: scale(1.02); background: rgba(var(--tint-rgb), 0.24); border-color: rgba(var(--tint-rgb), 0.55);
+          .card-c:hover { background: rgba(var(--tint-rgb), 0.24); border-color: rgba(var(--tint-rgb), 0.55);
             box-shadow: var(--glass-inner-top), 0 0 22px -4px rgba(var(--tint-rgb), 0.45); }
         }
       `);

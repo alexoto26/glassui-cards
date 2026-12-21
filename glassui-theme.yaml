@@ -22,3 +22,4 @@ GlassUI:
       glassui-glass-bg: "rgba(255, 255, 255, 0.06)"
       glassui-glass-border: "rgba(255, 255, 255, 0.12)"
       glassui-glass-blur: "12px"
+      glassui-text-scale: "1.15"   # text size multiplier (1 = pre-0.9.2 size)

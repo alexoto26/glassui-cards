@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.3';
+  const VERSION = '0.9.4';
 
   /* ======================================================================
    * Helpers
@@ -372,6 +372,8 @@
     .name { font-size: calc(0.875rem * var(--glassui-text-scale, 1.15)); font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sub { font-size: calc(0.75rem * var(--glassui-text-scale, 1.15)); color: rgba(203, 213, 225, 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     :focus-visible { outline: 2px solid rgba(139, 92, 246, 0.85); outline-offset: 2px; }
+    /* Every glass surface keeps its own compositor layer, so hovering (scaling) one card never makes the browser re-draw the blurred backdrop of the others (the "glare" band) */
+    :is(.card-a, .card-b, .card-c, .card-d, .card-e, .card-f, .card-ft, .card-t, .lg) { will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
     /* Grouping (glassui-group-card): joined edges lose their corners and share one 1px divider */
     :host([data-join~="top"]) :is(.card-a, .card-b, .card-c, .card-d, .card-e, .card-f, .card-ft, .card-t) {
       border-top-left-radius: 0; border-top-right-radius: 0; border-top-width: 0; }

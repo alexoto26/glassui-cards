@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.2';
+  const VERSION = '0.9.3';
 
   /* ======================================================================
    * Helpers
@@ -1010,7 +1010,7 @@
         .card-d[data-on="false"] .g-icon { background: rgba(255, 255, 255, 0.14); opacity: 0.72; color: #fff; }
         .txt { position: relative; z-index: 2; line-height: 1.2; }
         .name { font-size: calc(0.86rem * var(--glassui-text-scale, 1.15)); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
-        .sub { font-size: calc(0.72rem * var(--glassui-text-scale, 1.15)); font-family: var(--mono); color: var(--text-secondary); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+        .sub { font-size: calc(0.8rem * var(--glassui-text-scale, 1.15)); font-family: var(--mono); color: var(--text-secondary); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
         .actions { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
         .mode { position: relative; width: 28px; height: 28px; min-width: 28px; min-height: 28px; flex-shrink: 0;
           border-radius: 999px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;

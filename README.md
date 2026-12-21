@@ -256,7 +256,7 @@ Grouped cards don't scale on hover, so they never overlap their neighbours. Buil
 | `outputs`, `show_volume`, `show_progress` | E | |
 | `language` | all | `en` or `es`. |
 
-Theme variables you can set: `glassui-glass-bg`, `glassui-glass-border`, `glassui-glass-blur`, `glassui-text-primary`, `glassui-font`, `glassui-popup-z`, `glassui-popup-width`.
+Theme variables you can set: `glassui-glass-bg`, `glassui-glass-border`, `glassui-glass-blur`, `glassui-text-primary`, `glassui-font`, `glassui-text-scale` (multiplies every text size; default `1.15`, use `1` for the old smaller text), `glassui-popup-z`, `glassui-popup-width`.
 
 ## Layout tips from the spec
 

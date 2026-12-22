@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.7';
+  const VERSION = '0.9.8';
 
   /* ======================================================================
    * Helpers
@@ -1074,10 +1074,10 @@
           transition: transform 150ms var(--ease-tactile), box-shadow 150ms ease, color 150ms ease, border-color 150ms ease; }
         .mode::before { content: ''; position: absolute; inset: -8px; border-radius: 999px; }
         .mode:active { transform: scale(0.92); }
-        .mode-temp { background: transparent; color: var(--temp-swatch, #fde68a); }
-        .card-d[data-mode="temp"] .mode-temp { color: #fff; box-shadow: 0 0 0 2px #fff; }
-        .mode-color { background: transparent; color: var(--hue-swatch, #c084fc); }
-        .card-d[data-mode="color"] .mode-color { color: #fff; box-shadow: 0 0 0 2px #fff; }
+        .mode-temp { background: transparent; color: #fde68a; }
+        .card-d[data-mode="temp"] .mode-temp { box-shadow: 0 0 0 2px #fff; }
+        .mode-color { background: transparent; color: #c084fc; }
+        .card-d[data-mode="color"] .mode-color { box-shadow: 0 0 0 2px #fff; }
       `);
       const el = document.createElement('div');
       el.className = 'card-d';
@@ -1184,8 +1184,6 @@
       else activeRgb = c.color ? parseColor(c.color).split(',').map(Number) : [251, 191, 36];
 
       el.style.setProperty('--light-rgb', activeRgb.join(', '));
-      el.style.setProperty('--temp-swatch', `rgb(${tempRgb.join(',')})`);
-      el.style.setProperty('--hue-swatch', `rgb(${hueRgb.join(',')})`);
       el.dataset.on = String(v.on);
       el.dataset.mode = mode;
       el.classList.toggle('unavailable', !st || st.state === 'unavailable');

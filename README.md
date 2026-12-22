@@ -252,7 +252,7 @@ Grouped cards don't scale on hover, so they never overlap their neighbours. Buil
 | `color` | all | Name (`amber`, `orange`, `red`, `rose`, `emerald`, `sky`, `indigo`, `violet`, …), `#hex` or `r, g, b`. |
 | `tap_action`, `hold_action` | A, B, C, E | Standard HA actions (`more-info`, `toggle`, `navigate`, `url`, `perform-action`, `none`), plus `popup` with inline `cards:`. |
 | `button_action`, `button_icon` | B | Right-hand button. Default: toggle, or play/pause for media players, or run for scenes/scripts. |
-| `secondary`, `secondary_entity` | A, B | Override or extend the second line. |
+| `secondary`, `secondary_entity` | A, B, Tile | Override or extend the second line. `secondary` accepts a Jinja template (`{{ ... }}`, `{% ... %}`), rendered live by Home Assistant. |
 | `outputs`, `show_volume`, `show_progress` | E | |
 | `language` | all | `en` or `es`. |
 

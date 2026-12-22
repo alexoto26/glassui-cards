@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.5';
+  const VERSION = '0.9.6';
 
   /* ======================================================================
    * Helpers
@@ -466,6 +466,60 @@
 
     _validate() {}
 
+    /* Jinja templates in text options (e.g. `secondary`): rendered by Home Assistant over the
+       websocket (render_template) and refreshed live. Plain text is returned untouched;
+       until the first render arrives this returns undefined so callers fall back to their default. */
+    _tpl(key, text) {
+      const store = this._tpls || (this._tpls = {});
+      if (typeof text !== 'string' || !/\{[{%#]/.test(text)) { this._tplStop(key); return text; }
+      let e = store[key];
+      if (!e || e.src !== text) {
+        this._tplStop(key);
+        e = store[key] = { src: text, out: undefined, unsub: null, pending: false };
+      }
+      this._tplStart(key);
+      return e.out;
+    }
+
+    _tplStart(key) {
+      const e = this._tpls && this._tpls[key];
+      const conn = this._hass && this._hass.connection;
+      if (!e || e.unsub || e.pending || !conn || !this.isConnected) return;
+      e.pending = true;
+      conn.subscribeMessage(
+        (m) => {
+          const out = m && m.result !== undefined && m.result !== null ? String(m.result) : '';
+          if (out === e.out) return;
+          e.out = out;
+          if (this._config && this._hass && this._built) this._update();
+        },
+        { type: 'render_template', template: e.src, variables: { config: this._config }, strict: false, report_errors: false },
+      ).then(
+        (unsub) => {
+          e.pending = false;
+          if (this._tpls && this._tpls[key] === e && this.isConnected) e.unsub = unsub; else unsub();
+        },
+        () => { e.pending = false; },
+      );
+    }
+
+    _tplStop(key) {
+      const e = this._tpls && this._tpls[key];
+      if (!e) return;
+      delete this._tpls[key];
+      if (e.unsub) { try { e.unsub(); } catch (_) { /* connection gone */ } e.unsub = null; }
+    }
+
+    connectedCallback() {
+      Object.keys(this._tpls || {}).forEach((k) => this._tplStart(k));
+    }
+
+    disconnectedCallback() {
+      Object.values(this._tpls || {}).forEach((e) => {
+        if (e.unsub) { try { e.unsub(); } catch (_) { /* connection gone */ } e.unsub = null; }
+      });
+    }
+
     _style(css) {
       const s = document.createElement('style');
       s.textContent = TOKENS + css;
@@ -574,7 +628,7 @@
       const hass = this._hass;
       const st = c.entity ? hass.states[c.entity] : null;
       this._els.name.textContent = c.name || entityName(hass, st, '');
-      let sub = c.secondary;
+      let sub = this._tpl('secondary', c.secondary);
       if (sub === undefined) {
         if (c.entities && c.entities.length) {
           const n = c.entities.map((e) => hass.states[typeof e === 'string' ? e : e.entity]).filter((s) => isOn(s)).length;
@@ -833,7 +887,8 @@
         sub = stateLabel(hass, st);
         if (c.secondary_entity && hass.states[c.secondary_entity]) sub += ` · ${stateLabel(hass, hass.states[c.secondary_entity])}`;
       }
-      if (c.secondary !== undefined) sub = c.secondary;
+      const tsec = this._tpl('secondary', c.secondary);
+      if (tsec !== undefined) sub = tsec;
       this._els.name.textContent = name;
       this._els.sub.textContent = sub;
       this._els.wrap.style.setProperty('--icon-rgb', rgb);
@@ -4168,7 +4223,7 @@
       this._els.wrap.style.setProperty('--icon-rgb', rgb);
       this._els.wrap.dataset.on = String(!!st && on);
       this._els.name.textContent = c.name || entityName(hass, st, c.entity || '');
-      let sub = c.secondary;
+      let sub = this._tpl('secondary', c.secondary);
       if (sub === undefined || sub === null || sub === '') sub = st ? stateLabel(hass, st) : (c.entity ? tr(hass, c, 'unavailable') : '');
       this._els.sub.textContent = sub;
       this._els.sub.style.display = sub ? '' : 'none';

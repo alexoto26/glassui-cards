@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.8';
+  const VERSION = '0.9.9';
 
   /* ======================================================================
    * Helpers
@@ -1074,9 +1074,9 @@
           transition: transform 150ms var(--ease-tactile), box-shadow 150ms ease, color 150ms ease, border-color 150ms ease; }
         .mode::before { content: ''; position: absolute; inset: -8px; border-radius: 999px; }
         .mode:active { transform: scale(0.92); }
-        .mode-temp { background: transparent; color: #fde68a; }
+        .mode-temp { background: transparent; color: var(--text-primary); }
         .card-d[data-mode="temp"] .mode-temp { box-shadow: 0 0 0 2px #fff; }
-        .mode-color { background: transparent; color: #c084fc; }
+        .mode-color { background: transparent; color: var(--text-primary); }
         .card-d[data-mode="color"] .mode-color { box-shadow: 0 0 0 2px #fff; }
       `);
       const el = document.createElement('div');

@@ -19,7 +19,7 @@
  * No build step. Load as a dashboard resource (type: module).
  */
 (() => {
-  const VERSION = '0.9.6';
+  const VERSION = '0.9.7';
 
   /* ======================================================================
    * Helpers
@@ -1076,8 +1076,8 @@
         .mode:active { transform: scale(0.92); }
         .mode-temp { background: transparent; color: var(--temp-swatch, #fde68a); }
         .card-d[data-mode="temp"] .mode-temp { color: #fff; box-shadow: 0 0 0 2px #fff; }
-        .mode-color { background: rgba(15, 12, 41, 0.55); border: 1px solid rgba(255, 255, 255, 0.16); color: var(--hue-swatch, #c084fc); }
-        .card-d[data-mode="color"] .mode-color { color: #fff; border-color: transparent; box-shadow: 0 0 0 2px #fff; }
+        .mode-color { background: transparent; color: var(--hue-swatch, #c084fc); }
+        .card-d[data-mode="color"] .mode-color { color: #fff; box-shadow: 0 0 0 2px #fff; }
       `);
       const el = document.createElement('div');
       el.className = 'card-d';
@@ -1106,6 +1106,23 @@
       this._send = throttle((data) => this._callLight(data), 220);
       this._bindModes();
       this._bindSlider();
+      // Losing focus (tap outside, tab away) closes temperature / color and returns to brightness.
+      this._outside = (e) => {
+        if (this._mode === 'brightness') return;
+        if (e.composedPath().includes(this)) return;
+        this._mode = 'brightness';
+        this._render();
+      };
+    }
+
+    connectedCallback() {
+      super.connectedCallback();
+      if (this._outside) document.addEventListener('pointerdown', this._outside, true);
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback();
+      if (this._outside) document.removeEventListener('pointerdown', this._outside, true);
     }
 
     _callLight(data) {
